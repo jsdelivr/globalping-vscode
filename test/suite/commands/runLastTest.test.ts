@@ -41,7 +41,6 @@ suite('RunLastTest Command', () => {
 	});
 
 	teardown(() => {
-		telemetry.dispose();
 		outputChannel.dispose();
 		restoreMockGlobalping(originalGlobalping);
 	});

@@ -6,7 +6,8 @@
 
 import { MeasurementResponse as Measurement, FinishedDnsTestResult } from 'globalping';
 import { IFormatter } from './formatterFactory';
-import { formatLocation } from './formatterUtils';
+import { formatLocation, formatSummaryStatus, formatSuccessRate } from './formatterUtils';
+import { getResultStatusLabel, summarizeProbeResults } from '../utils/probeResults';
 
 export class DnsFormatter implements IFormatter {
 	public format(measurement: Measurement): string {
@@ -57,7 +58,7 @@ export class DnsFormatter implements IFormatter {
 			} else {
 				const location = formatLocation(probe);
 				lines.push(`📍 ${location}`);
-				lines.push('   ❌ No answers received');
+				lines.push(`   ❌ ${getResultStatusLabel(result.result)}`);
 			}
 			
 			if (index < measurement.results.length - 1) {
@@ -69,15 +70,13 @@ export class DnsFormatter implements IFormatter {
 		lines.push('');
 
 		// Metadata section - compact 2-line format
-		const successCount = measurement.results.filter(r => r.result.status === 'finished').length;
-		const failCount = measurement.results.length - successCount;
-		const status = failCount === 0 ? '✅' : failCount < measurement.results.length ? '⚠️' : '❌';
+		const summary = summarizeProbeResults(measurement);
 
-		lines.push(`📋 Target: ${measurement.target} | Probes: ${measurement.results.length} | Status: ${status} ${successCount} succeeded, ${failCount} failed | Executed: ${new Date(measurement.createdAt).toUTCString()}`);
+		lines.push(`📋 Target: ${measurement.target} | Probes: ${measurement.results.length} | Status: ${formatSummaryStatus(summary)} | Executed: ${new Date(measurement.createdAt).toUTCString()}`);
 
 		// Statistics
-		if (successCount > 0) {
-			lines.push(`📊 Success Rate: ${((successCount / measurement.results.length) * 100).toFixed(1)}% (${successCount}/${measurement.results.length})`);
+		if (summary.succeeded > 0) {
+			lines.push(formatSuccessRate(summary));
 		}
 
 		return lines.join('\n');

@@ -1,3 +1,6 @@
+import { MeasurementResultItem } from 'globalping';
+import { ProbeResultsSummary, describeStatus, getResultStatusLabel } from '../utils/probeResults';
+
 export function unwrapResultObject<T = any>(value: T): T {
 	let current: any = value;
 	const seen = new Set<any>();
@@ -178,5 +181,35 @@ export function formatRawLocation(probe: any): string {
 	}
 
 	return '> ' + parts.join(', ');
+}
+
+/**
+ * Format the per-probe header for RAW formatters, labelled when the probe did not finish
+ * Example: "> Falkenstein, DE, EU, Hetzner Online (AS24940) — Internal error"
+ */
+export function formatRawResultHeader(item: MeasurementResultItem): string {
+	const location = formatRawLocation(item.probe);
+
+	if (item.result.status === 'finished') {
+		return location;
+	}
+
+	return `${location} — ${getResultStatusLabel(item.result)}`;
+}
+
+/**
+ * Format the summary status shown after "Status: " in NORMAL formatters
+ * Example: "⚠️ 2 succeeded, 1 failed, 1 excluded (Internal error: 1)"
+ */
+export function formatSummaryStatus(summary: ProbeResultsSummary): string {
+	const icon = summary.outcome === 'success' ? '✅' : summary.outcome === 'partial' ? '⚠️' : '❌';
+	return `${icon} ${describeStatus(`${summary.succeeded} succeeded, ${summary.failed} failed`, summary)}`;
+}
+
+/**
+ * Format the success rate of the results that count against the target
+ */
+export function formatSuccessRate(summary: ProbeResultsSummary): string {
+	return `📊 Success Rate: ${((summary.succeeded / summary.counted) * 100).toFixed(1)}% (${summary.succeeded}/${summary.counted})`;
 }
 

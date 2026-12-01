@@ -7,7 +7,9 @@
 
 import * as assert from 'assert';
 import { PingFormatter } from '../../../src/formatters/pingFormatter';
+import { getVisualWidth } from '../../../src/formatters/formatterUtils';
 import { MeasurementResponse as Measurement } from 'globalping';
+import { successfulPingMeasurement, failureSourcePingMeasurement, allExcludedPingMeasurement } from '../fixtures/measurements';
 // PingResult type is not exported - using any for test data
 
 suite('PingFormatter', () => {
@@ -471,6 +473,48 @@ suite('PingFormatter', () => {
 		assert.ok(formatted, 'Should handle missing location');
 		assert.ok(formatted.includes('Unknown') || formatted.length > 0, 
 			'Should show Unknown or handle gracefully');
+	});
+
+	// FAILURE SOURCE TESTS
+
+	test('Should keep the summary of finished-only results unchanged', () => {
+		const formatted = formatter.format(successfulPingMeasurement);
+
+		assert.ok(formatted.includes('| Status: ✅ 3 succeeded, 0 failed | Executed:'), 'Should not mention excluded probes');
+		assert.ok(formatted.includes('📊 Success Rate: 100.0% (3/3)'), 'Should count all finished probes');
+	});
+
+	test('Should label failed and offline probes by failure source', () => {
+		const formatted = formatter.format(failureSourcePingMeasurement);
+
+		assert.ok(formatted.includes('❌ Target error'), 'Should label target failures');
+		assert.ok(formatted.includes('❌ Resolver error'), 'Should label resolver failures');
+		assert.ok(formatted.includes('❌ Internal error'), 'Should label internal failures');
+		assert.ok(formatted.includes('❌ Error '), 'Should label failures without a source as Error');
+		assert.ok(formatted.includes('❌ Probe offline'), 'Should label offline probes');
+		assert.ok(!formatted.includes('FAIL'), 'Should not use the generic FAIL label');
+
+		const tableWidths = formatted.split('\n')
+			.filter(line => /^[┌│├└]/.test(line))
+			.map(line => getVisualWidth(line));
+
+		assert.ok(tableWidths.every(width => width === tableWidths[0]), 'Should widen the status column to fit the labels');
+	});
+
+	test('Should exclude internal, offline and resolver failures from the ping summary', () => {
+		const formatted = formatter.format(failureSourcePingMeasurement);
+
+		assert.ok(formatted.includes('| Probes: 8 | Status: ⚠️ 3 succeeded, 2 failed, 3 excluded (Resolver error: 1, Internal error: 1, Probe offline: 1) |'),
+			'Should count target and source-less failures, and report the rest as excluded');
+		assert.ok(formatted.includes('📊 Success Rate: 60.0% (3/5)'), 'Should leave excluded probes out of the success rate');
+	});
+
+	test('Should report a run where no probe counts as not measured', () => {
+		const formatted = formatter.format(allExcludedPingMeasurement);
+
+		assert.ok(formatted.includes('| Status: ❌ Could not be measured: 3 excluded (Internal error: 1, Resolver error: 1, Probe offline: 1) |'),
+			'Should say the target could not be measured and why');
+		assert.ok(!formatted.includes('Success Rate'), 'Should not show a success rate');
 	});
 });
 

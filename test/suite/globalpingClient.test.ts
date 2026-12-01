@@ -14,7 +14,6 @@ import { createMockExtensionContext, setupMockGlobalping, MockGlobalpingOptions 
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-const telemetryInstances: TelemetryService[] = [];
 const clientInstances: GlobalpingClient[] = [];
 let cleanupMock: (() => void) | null = null;
 
@@ -38,7 +37,6 @@ function createStubbedClient(options?: {
 }) {
 	const context = createMockExtensionContext();
 	const telemetry = new TelemetryService();
-	telemetryInstances.push(telemetry);
 	const config = new ConfigService(context);
 	
 	// Use centralized mock setup
@@ -88,10 +86,6 @@ suite('GlobalpingClient Test Suite', () => {
 			cleanupMock = null;
 		}
 		
-		// Clean up all instances
-		while (telemetryInstances.length) {
-			telemetryInstances.pop()?.dispose();
-		}
 		// Clear client instances (they don't have a dispose method, but clear the array)
 		clientInstances.length = 0;
 	});

@@ -12,6 +12,19 @@ import { SavedTestsTreeProvider } from './sidebar/savedTestsTreeProvider';
 import { MeasurementType } from 'globalping';
 import { TestConfigBuilder } from '../services/testConfigBuilder';
 import { MeasurementBuilder } from '../services/measurementBuilder';
+import { TestHistoryEntry } from '../types/measurement';
+import { ProbeResultsSummary, describeStatus, summarizeProbeResults } from '../utils/probeResults';
+
+const RESULTS_SUMMARY_HEADLINES: Record<TestHistoryEntry['status'], { icon: string; text: string }> = {
+	success: { icon: '✓', text: 'Test passed' },
+	partial: { icon: '⚠', text: 'Partial success' },
+	failed: { icon: '✗', text: 'Test failed' }
+};
+
+function formatResultsSummary(status: TestHistoryEntry['status'], summary: ProbeResultsSummary): string {
+	const headline = RESULTS_SUMMARY_HEADLINES[status];
+	return `${headline.icon} ${describeStatus(`${headline.text} (${summary.succeeded}/${summary.counted} probes)`, summary)}`;
+}
 
 export class TestRunnerViewProvider implements vscode.WebviewViewProvider {
 	public static readonly viewType = 'globalping.testRunner';
@@ -130,20 +143,13 @@ export class TestRunnerViewProvider implements vscode.WebviewViewProvider {
 			
 			// Send success update with result stats
 			if (this._view && lastEntry) {
-				const successCount = lastEntry.result.results.filter((r: any) => {
-					const actualResult = r.result || r;
-					return actualResult.status === 'finished';
-				}).length;
-				const totalCount = lastEntry.result.results.length;
-				
 				this._view.webview.postMessage({
 					command: 'testStatus',
 					status: 'completed',
 					message: 'Test completed successfully',
 					result: {
-						success: successCount,
-						total: totalCount,
-						status: lastEntry.status
+						status: lastEntry.status,
+						summary: formatResultsSummary(lastEntry.status, summarizeProbeResults(lastEntry.result))
 					}
 				});
 				completed = true;
@@ -895,19 +901,11 @@ export class TestRunnerViewProvider implements vscode.WebviewViewProvider {
 				
 				// Show results status if result data is available
 				if (status === 'completed' && result) {
-					const { success, total, status: testStatus } = result;
-					
 					// Update summary text
-					if (testStatus === 'success') {
-						resultsSummaryEl.textContent = '\\u2713 Test passed (' + success + '/' + total + ' probes)';
-					} else if (testStatus === 'partial') {
-						resultsSummaryEl.textContent = '\\u26A0 Partial success (' + success + '/' + total + ' probes)';
-					} else {
-						resultsSummaryEl.textContent = '\\u2717 Test failed (' + success + '/' + total + ' probes)';
-					}
-					
+					resultsSummaryEl.textContent = result.summary;
+
 					// Update status class
-					resultsStatusEl.className = 'results-status visible ' + testStatus;
+					resultsStatusEl.className = 'results-status visible ' + result.status;
 				}
 				
 				if (status === 'completed' || status === 'error') {

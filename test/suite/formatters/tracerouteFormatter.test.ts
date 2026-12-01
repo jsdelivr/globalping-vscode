@@ -11,6 +11,7 @@
 import * as assert from 'assert';
 import { TracerouteFormatter } from '../../../src/formatters/tracerouteFormatter';
 import { MeasurementResponse as Measurement } from 'globalping';
+import { successfulTracerouteMeasurement, failedProbeResults } from '../fixtures/measurements';
 
 suite('TracerouteFormatter', () => {
 	let formatter: TracerouteFormatter;
@@ -262,6 +263,39 @@ suite('TracerouteFormatter', () => {
 				'Should show MTR in header');
 			assert.ok(formatted.includes('❌ Traceroute failed'),
 				'Should show error message for failed MTR');
+		});
+	});
+
+	suite('Failure Source', () => {
+		test('Should label failed and offline probes by failure source', () => {
+			const measurement: Measurement = {
+				...successfulTracerouteMeasurement,
+				results: [...successfulTracerouteMeasurement.results, ...Object.values(failedProbeResults)]
+			};
+
+			const formatted = formatter.format(measurement);
+
+			assert.ok(formatted.includes('  ❌ Target error'), 'Should label target failures');
+			assert.ok(formatted.includes('  ❌ Resolver error'), 'Should label resolver failures');
+			assert.ok(formatted.includes('  ❌ Internal error'), 'Should label internal failures');
+			assert.ok(formatted.includes('  ❌ Error\n'), 'Should label failures without a source as Error');
+			assert.ok(formatted.includes('  ❌ Probe offline'), 'Should label offline probes');
+			assert.ok(formatted.includes('| Status: ⚠️ 1 succeeded, 2 failed, 3 excluded (Resolver error: 1, Internal error: 1, Probe offline: 1) |'),
+				'Should exclude resolver, internal and offline results from the traceroute summary');
+		});
+
+		test('Should report an MTR run where no probe counts as not measured', () => {
+			const measurement: Measurement = {
+				...successfulTracerouteMeasurement,
+				type: 'mtr',
+				results: [failedProbeResults.internal, failedProbeResults.offline]
+			};
+
+			const formatted = formatter.format(measurement);
+
+			assert.ok(formatted.includes('| Status: ❌ Could not be measured: 2 excluded (Internal error: 1, Probe offline: 1) |'),
+				'Should say the target could not be measured and why');
+			assert.ok(!formatted.includes('Success Rate'), 'Should not show a success rate');
 		});
 	});
 });

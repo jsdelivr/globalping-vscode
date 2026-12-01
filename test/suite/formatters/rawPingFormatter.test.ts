@@ -6,7 +6,7 @@
 
 import * as assert from 'assert';
 import { RawPingFormatter } from '../../../src/formatters/rawPingFormatter';
-import { successfulPingMeasurement, missingProbeDataMeasurement } from '../fixtures/measurements';
+import { successfulPingMeasurement, missingProbeDataMeasurement, failureSourcePingMeasurement } from '../fixtures/measurements';
 
 suite('RawPingFormatter', () => {
 	let formatter: RawPingFormatter;
@@ -195,6 +195,17 @@ suite('RawPingFormatter', () => {
 
 		assert.ok(formatted, 'Should handle empty probe');
 		assert.ok(formatted.includes('> Unknown Location'), 'Should show Unknown for empty probe');
+	});
+
+	test('Should label failed and offline probe headers by failure source', () => {
+		const formatted = formatter.format(failureSourcePingMeasurement);
+
+		assert.ok(formatted.includes('> Falkenstein, DE, EU, Hetzner Online (AS24940)\n'), 'Should leave finished probe headers unlabelled');
+		assert.ok(formatted.includes('> Dallas, US, EU, Comcast (AS7922) — Target error\n'), 'Should label target failures');
+		assert.ok(formatted.includes('> Sao Paulo, BR, EU, Vivo (AS26599) — Resolver error\n'), 'Should label resolver failures');
+		assert.ok(formatted.includes('> Mumbai, IN, EU, Airtel (AS9498) — Internal error\n'), 'Should label internal failures');
+		assert.ok(formatted.includes('> Johannesburg, ZA, EU, IS (AS3741) — Error\n'), 'Should label failures without a source as Error');
+		assert.ok(formatted.includes('> Toronto, CA, EU, Rogers (AS812) — Probe offline\n'), 'Should label offline probes');
 	});
 });
 

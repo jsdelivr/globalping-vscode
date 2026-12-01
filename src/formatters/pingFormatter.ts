@@ -4,9 +4,10 @@
  * Formats ping test results into a readable table format.
  */
 
-import { MeasurementResponse as Measurement, FinishedPingTestResult } from 'globalping';
+import { MeasurementResponse as Measurement, FinishedPingTestResult, TestResult } from 'globalping';
 import { IFormatter } from './formatterFactory';
-import { getVisualWidth, padRight, formatLocation } from './formatterUtils';
+import { getVisualWidth, padRight, formatLocation, formatSummaryStatus, formatSuccessRate } from './formatterUtils';
+import { getResultStatusLabel, summarizeProbeResults } from '../utils/probeResults';
 
 export class PingFormatter implements IFormatter {
 	public format(measurement: Measurement): string {
@@ -14,9 +15,6 @@ export class PingFormatter implements IFormatter {
 
 		lines.push(`PING ${measurement.target}`);
 		lines.push('');
-
-		const successCount = measurement.results.filter(r => r.result.status === 'finished').length;
-		const failCount = measurement.results.length - successCount;
 
 		// Sort: failed first, then by latency
 		const sortedResults = [...measurement.results].sort((a, b) => {
@@ -39,17 +37,16 @@ export class PingFormatter implements IFormatter {
 
 		// Calculate dynamic column widths based on visual width
 		let maxLocationWidth = getVisualWidth('Location');
+		let statusWidth = 7;
 		sortedResults.forEach(result => {
 			const location = formatLocation(result.probe);
 			maxLocationWidth = Math.max(maxLocationWidth, getVisualWidth(location));
+			statusWidth = Math.max(statusWidth, getVisualWidth(this.formatStatus(result.result)));
 		});
 
 		// Add some padding to location column for readability
 		maxLocationWidth = Math.min(maxLocationWidth + 2, 60); // Cap at 60 chars
 
-		// Column widths (accounting for emoji visual width)
-		// '✅ OK' = 2 (emoji) + 1 (space) + 2 (OK) = 5, so width = 6 for padding
-		const statusWidth = 7;  // Increased to accommodate emoji properly
 		const minWidth = 7;
 		const avgWidth = 7;
 		const maxWidth = 7;
@@ -68,7 +65,7 @@ export class PingFormatter implements IFormatter {
 		sortedResults.forEach(result => {
 			const location = formatLocation(result.probe);
 
-			const statusIcon = result.result.status === 'finished' ? '✅ OK' : '❌ FAIL';
+			const statusText = this.formatStatus(result.result);
 
 			if (result.result.status === 'finished') {
 				const pingResult = result.result as FinishedPingTestResult;
@@ -79,9 +76,9 @@ export class PingFormatter implements IFormatter {
 				const max = stats?.max !== undefined && stats?.max !== null ? `${stats.max.toFixed(1)}ms` : '---';
 				const loss = stats?.loss !== undefined && stats?.loss !== null ? `${stats.loss}%` : '---';
 
-				lines.push(`│ ${padRight(location, maxLocationWidth)} │ ${padRight(statusIcon, statusWidth)} │ ${padRight(min, minWidth)} │ ${padRight(avg, avgWidth)} │ ${padRight(max, maxWidth)} │ ${padRight(loss, lossWidth)} │`);
+				lines.push(`│ ${padRight(location, maxLocationWidth)} │ ${padRight(statusText, statusWidth)} │ ${padRight(min, minWidth)} │ ${padRight(avg, avgWidth)} │ ${padRight(max, maxWidth)} │ ${padRight(loss, lossWidth)} │`);
 			} else {
-				lines.push(`│ ${padRight(location, maxLocationWidth)} │ ${padRight(statusIcon, statusWidth)} │ ${padRight('---', minWidth)} │ ${padRight('---', avgWidth)} │ ${padRight('---', maxWidth)} │ ${padRight('---', lossWidth)} │`);
+				lines.push(`│ ${padRight(location, maxLocationWidth)} │ ${padRight(statusText, statusWidth)} │ ${padRight('---', minWidth)} │ ${padRight('---', avgWidth)} │ ${padRight('---', maxWidth)} │ ${padRight('---', lossWidth)} │`);
 			}
 		});
 
@@ -89,11 +86,12 @@ export class PingFormatter implements IFormatter {
 		lines.push('');
 
 		// Metadata section - compressed into 2 lines
-		const status = failCount === 0 ? '✅' : failCount < measurement.results.length ? '⚠️' : '❌';
-		lines.push(`📋 Target: ${measurement.target} | Probes: ${measurement.results.length} | Status: ${status} ${successCount} succeeded, ${failCount} failed | Executed: ${new Date(measurement.createdAt).toUTCString()}`);
+		const summary = summarizeProbeResults(measurement);
+
+		lines.push(`📋 Target: ${measurement.target} | Probes: ${measurement.results.length} | Status: ${formatSummaryStatus(summary)} | Executed: ${new Date(measurement.createdAt).toUTCString()}`);
 
 		// Statistics
-		if (successCount > 0) {
+		if (summary.succeeded > 0) {
 			const avgLatencies = measurement.results
 				.filter(r => r.result.status === 'finished')
 				.map(r => (r.result as FinishedPingTestResult).stats?.avg)
@@ -101,11 +99,15 @@ export class PingFormatter implements IFormatter {
 			
 			if (avgLatencies.length > 0) {
 				const globalAvg = avgLatencies.reduce((a, b) => a + b, 0) / avgLatencies.length;
-				lines.push(`📊 Success Rate: ${((successCount / measurement.results.length) * 100).toFixed(1)}% (${successCount}/${measurement.results.length}) | Global Avg Latency: ${globalAvg.toFixed(1)}ms`);
+				lines.push(`${formatSuccessRate(summary)} | Global Avg Latency: ${globalAvg.toFixed(1)}ms`);
 			}
 		}
 
 		return lines.join('\n');
+	}
+
+	private formatStatus(result: TestResult): string {
+		return result.status === 'finished' ? '✅ OK' : `❌ ${getResultStatusLabel(result)}`;
 	}
 }
 

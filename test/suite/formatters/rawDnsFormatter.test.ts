@@ -7,7 +7,7 @@
 
 import * as assert from 'assert';
 import { RawDnsFormatter } from '../../../src/formatters/rawDnsFormatter';
-import { successfulDnsMeasurement } from '../fixtures/measurements';
+import { successfulDnsMeasurement, failedProbeResults } from '../fixtures/measurements';
 
 suite('RawDnsFormatter', () => {
 	let formatter: RawDnsFormatter;
@@ -28,5 +28,16 @@ suite('RawDnsFormatter', () => {
 		const formatted = formatter.format(successfulDnsMeasurement);
 
 		assert.ok(formatted.includes('(AS'), 'Should include ASN in location header');
+	});
+
+	test('Should label failed and offline probe headers by failure source', () => {
+		const formatted = formatter.format({
+			...successfulDnsMeasurement,
+			results: [...successfulDnsMeasurement.results, failedProbeResults.resolver, failedProbeResults.offline]
+		});
+
+		assert.ok(!formatted.split('\n')[0].includes(' — '), 'Should leave finished probe headers unlabelled');
+		assert.ok(formatted.includes(' — Resolver error\nResolver returned SERVFAIL'), 'Should label resolver failures');
+		assert.ok(formatted.includes(' — Probe offline\n'), 'Should label offline probes');
 	});
 });

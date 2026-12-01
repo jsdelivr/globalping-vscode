@@ -27,6 +27,8 @@ import { ConfigService } from '../services/config';
 
 import { ErrorHandler } from '../services/errorHandler';
 
+import { describeStatus, getTestStatus, summarizeProbeResults } from '../utils/probeResults';
+
 
 
 export class TestRunner {
@@ -209,13 +211,9 @@ export class TestRunner {
 
 				// Determine test status
 
-					const successCount = measurement.results.filter((r: any) => r.result.status === 'finished').length;
+					const summary = summarizeProbeResults(measurement);
 
-					const totalCount = measurement.results.length;
-
-					const status = successCount === totalCount ? 'success' : 
-
-								successCount > 0 ? 'partial' : 'failed';
+					const status = getTestStatus(summary);
 
 
 
@@ -241,9 +239,9 @@ export class TestRunner {
 
 						status,
 
-						successCount,
+						successCount: summary.succeeded,
 
-						totalCount
+						totalCount: summary.counted
 
 					});
 
@@ -395,20 +393,18 @@ export class TestRunner {
 
 		// Show notification only on errors (don't await - let it show async)
 
-		const successCount = measurement.results.filter((r: any) => r.result.status === 'finished').length;
-
-		const totalCount = measurement.results.length;
+		const summary = summarizeProbeResults(measurement);
 
 
 
 			// Create notification with "View Results" button (non-blocking) for errors only
 			// Success case: no notification - output channel already shown and scrolled to bottom
 
-			if (successCount > 0 && successCount < totalCount) {
+			if (summary.outcome === 'partial') {
 
 				vscode.window.showWarningMessage(
 
-					`⚠️ Test completed with ${totalCount - successCount} failed probes`,
+					`⚠️ ${describeStatus(`Test completed with ${summary.failed} failed probes`, summary)}`,
 
 					'View Results'
 
@@ -422,11 +418,11 @@ export class TestRunner {
 
 				});
 
-			} else if (successCount === 0) {
+			} else if (summary.outcome !== 'success') {
 
 				vscode.window.showErrorMessage(
 
-					'❌ Test failed on all probes',
+					`❌ ${describeStatus('Test failed on all probes', summary)}`,
 
 					'View Results'
 
