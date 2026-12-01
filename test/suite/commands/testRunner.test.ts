@@ -15,6 +15,7 @@ import { OutputChannelResultsDisplay } from '../../../src/views/outputChannelRes
 import { MeasurementResponse as Measurement } from 'globalping';
 import { createMockExtensionContext } from '../helpers/mockHelpers';
 import { RateLimitInfo } from '../../../src/types/configuration';
+import { successfulPingMeasurement, successfulDnsMeasurement, failedProbeResults, failureSourcePingMeasurement, allExcludedPingMeasurement } from '../fixtures/measurements';
 
 type RunnerContext = {
 	runner: TestRunner;
@@ -205,5 +206,49 @@ suite('TestRunner', () => {
 
 		telemetry.dispose();
 		assert.ok(onProgressSupplied, 'Poll options should include onProgress callback');
+	});
+
+	suite('history status by failure source', () => {
+		async function runAndGetHistoryStatus(measurement: Measurement) {
+			const { runner, storage, telemetry } = createRunner({ measurement });
+			await runner.execute({
+				type: measurement.type,
+				target: measurement.target,
+				locations: [{ magic: 'world' }],
+				limit: measurement.results.length,
+				inProgressUpdates: false
+			});
+
+			const history = await storage.getHistory();
+			telemetry.dispose();
+
+			return history[0].status;
+		}
+
+		test('marks success when only internal, offline and resolver failures occur', async () => {
+			const status = await runAndGetHistoryStatus({
+				...successfulPingMeasurement,
+				results: [...successfulPingMeasurement.results, failedProbeResults.internal, failedProbeResults.resolver, failedProbeResults.offline]
+			});
+
+			assert.strictEqual(status, 'success');
+		});
+
+		test('marks partial when target or source-less failures occur', async () => {
+			assert.strictEqual(await runAndGetHistoryStatus(failureSourcePingMeasurement), 'partial');
+		});
+
+		test('marks failed when no probe counts against the target', async () => {
+			assert.strictEqual(await runAndGetHistoryStatus(allExcludedPingMeasurement), 'failed');
+		});
+
+		test('counts resolver failures against DNS targets', async () => {
+			const status = await runAndGetHistoryStatus({
+				...successfulDnsMeasurement,
+				results: [...successfulDnsMeasurement.results, failedProbeResults.resolver]
+			});
+
+			assert.strictEqual(status, 'partial');
+		});
 	});
 });
