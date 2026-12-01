@@ -5,6 +5,7 @@
  */
 
 import { FailureSource, MeasurementResponse as Measurement, MeasurementType, TestResult } from 'globalping';
+import { TestHistoryEntry } from '../types/measurement';
 
 const FAILURE_SOURCE_LABELS: Record<FailureSource, string> = {
 	target: 'Target error',
@@ -85,6 +86,11 @@ export function summarizeProbeResults(measurement: Measurement): ProbeResultsSum
 		counted,
 		excludedText: excludedCount > 0 ? `${excludedCount} excluded (${breakdown})` : ''
 	};
+}
+
+/** A run where no probe counts against the target stays on the failure path */
+export function getTestStatus(summary: ProbeResultsSummary): TestHistoryEntry['status'] {
+	return summary.outcome === 'unmeasured' ? 'failed' : summary.outcome;
 }
 
 /** The status with its excluded probes, or why the target could not be measured */

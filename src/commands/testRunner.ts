@@ -27,7 +27,7 @@ import { ConfigService } from '../services/config';
 
 import { ErrorHandler } from '../services/errorHandler';
 
-import { describeStatus, summarizeProbeResults } from '../utils/probeResults';
+import { describeStatus, getTestStatus, summarizeProbeResults } from '../utils/probeResults';
 
 
 
@@ -213,7 +213,7 @@ export class TestRunner {
 
 					const summary = summarizeProbeResults(measurement);
 
-					const status = summary.outcome === 'unmeasured' ? 'failed' : summary.outcome;
+					const status = getTestStatus(summary);
 
 
 

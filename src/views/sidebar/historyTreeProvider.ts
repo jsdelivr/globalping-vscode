@@ -9,7 +9,7 @@ import { StorageService } from '../../services/storage';
 import { TestHistoryEntry } from '../../types/measurement';
 import { TestRunner } from '../../commands/testRunner';
 import { registerCommandOnce } from '../../utils/commandRegistry';
-import { describeStatus, summarizeProbeResults } from '../../utils/probeResults';
+import { describeStatus, getTestStatus, summarizeProbeResults } from '../../utils/probeResults';
 
 export class HistoryTreeProvider implements vscode.TreeDataProvider<HistoryTreeItem> {
 	private _onDidChangeTreeData: vscode.EventEmitter<HistoryTreeItem | undefined | null> = 
@@ -75,9 +75,13 @@ class HistoryTreeItem extends vscode.TreeItem {
 			this.label = `${entry.config.type} - ${entry.config.target}`;
 		}
 
+		// Derived from the stored results, as entries saved by older versions counted every unfinished probe as failed
+		const summary = summarizeProbeResults(entry.result);
+		const status = getTestStatus(summary);
+
 		// Icon based on status
-		const iconName = entry.status === 'success' ? 'pass' : 
-						entry.status === 'partial' ? 'warning' : 'error';
+		const iconName = status === 'success' ? 'pass' :
+						status === 'partial' ? 'warning' : 'error';
 		// ThemeIcon constructor is available but TypeScript types may be strict
 		this.iconPath = new (vscode.ThemeIcon as any)(iconName);
 
@@ -99,7 +103,7 @@ class HistoryTreeItem extends vscode.TreeItem {
 			}
 			tooltip.appendMarkdown(`Probes: ${entry.config.limit}\n\n`);
 		}
-		tooltip.appendMarkdown(`Status: ${describeStatus(entry.status, summarizeProbeResults(entry.result))}\n\n`);
+		tooltip.appendMarkdown(`Status: ${describeStatus(status, summary)}\n\n`);
 		tooltip.appendMarkdown(`Time: ${new Date(entry.timestamp).toLocaleString()}`);
 		this.tooltip = tooltip as any; // MarkdownString is valid but type may be strict
 
