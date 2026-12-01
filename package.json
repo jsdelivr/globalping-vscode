@@ -276,7 +276,7 @@
     "package": "vsce package"
   },
   "dependencies": {
-    "globalping": "^0.2.0",
+    "globalping": "^0.3.0",
     "ipaddr.js": "^2.2.0",
     "uuid": "^13.0.0"
   },
