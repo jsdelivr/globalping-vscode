@@ -10,6 +10,7 @@
 import * as assert from 'assert';
 import { DnsFormatter } from '../../../src/formatters/dnsFormatter';
 import { MeasurementResponse as Measurement } from 'globalping';
+import { successfulDnsMeasurement, failedProbeResults } from '../fixtures/measurements';
 
 suite('DnsFormatter', () => {
 	let formatter: DnsFormatter;
@@ -219,6 +220,27 @@ suite('DnsFormatter', () => {
 			const noAnswersCount = (formatted.match(/❌ No answers received/g) || []).length;
 			assert.strictEqual(noAnswersCount, 1,
 				'Should show "No answers received" for second probe only');
+		});
+	});
+
+	suite('Failure Source', () => {
+		test('Should label failed probes and count resolver failures against the DNS target', () => {
+			const measurement: Measurement = {
+				...successfulDnsMeasurement,
+				results: [...successfulDnsMeasurement.results, ...Object.values(failedProbeResults)]
+			};
+
+			const formatted = formatter.format(measurement);
+
+			assert.ok(formatted.includes('   ❌ Target error'), 'Should label target failures');
+			assert.ok(formatted.includes('   ❌ Resolver error'), 'Should label resolver failures');
+			assert.ok(formatted.includes('   ❌ Internal error'), 'Should label internal failures');
+			assert.ok(formatted.includes('   ❌ Error\n'), 'Should label failures without a source as Error');
+			assert.ok(formatted.includes('   ❌ Probe offline'), 'Should label offline probes');
+			assert.ok(!formatted.includes('No answers received'), 'Should not describe failed probes as empty answers');
+			assert.ok(formatted.includes('| Status: ⚠️ 1 succeeded, 3 failed, 2 excluded (Internal error: 1, Probe offline: 1) |'),
+				'Should count resolver failures and exclude internal and offline results');
+			assert.ok(formatted.includes('📊 Success Rate: 25.0% (1/4)'), 'Should leave excluded probes out of the success rate');
 		});
 	});
 });

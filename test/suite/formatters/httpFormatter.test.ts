@@ -6,7 +6,9 @@
 
 import * as assert from 'assert';
 import { HttpFormatter } from '../../../src/formatters/httpFormatter';
+import { getVisualWidth } from '../../../src/formatters/formatterUtils';
 import { MeasurementResponse as Measurement } from 'globalping';
+import { successfulHttpMeasurement, failedProbeResults } from '../fixtures/measurements';
 
 suite('HttpFormatter', () => {
 	let formatter: HttpFormatter;
@@ -183,6 +185,31 @@ suite('HttpFormatter', () => {
 
 		assert.ok(formatted.includes('Unknown'),
 			'Should show "Unknown" when probe has no location data');
+	});
+
+	test('Should label failed probes by failure source and exclude non-target failures', () => {
+		const measurement: Measurement = {
+			...successfulHttpMeasurement,
+			results: [...successfulHttpMeasurement.results, ...Object.values(failedProbeResults)]
+		};
+
+		const formatted = formatter.format(measurement);
+
+		assert.ok(formatted.includes('│ Target error   │'), 'Should label target failures');
+		assert.ok(formatted.includes('│ Resolver error │'), 'Should label resolver failures');
+		assert.ok(formatted.includes('│ Internal error │'), 'Should label internal failures');
+		assert.ok(formatted.includes('│ Error          │'), 'Should label failures without a source as Error');
+		assert.ok(formatted.includes('│ Probe offline  │'), 'Should label offline probes');
+		assert.ok(!formatted.includes('Failed'), 'Should not use the generic Failed label');
+
+		const tableWidths = formatted.split('\n')
+			.filter(line => /^[┌│├└]/.test(line))
+			.map(line => getVisualWidth(line));
+
+		assert.ok(tableWidths.every(width => width === tableWidths[0]), 'Should widen the status column to fit the labels');
+		assert.ok(formatted.includes('| Status: ⚠️ 1 succeeded, 2 failed, 3 excluded (Resolver error: 1, Internal error: 1, Probe offline: 1) |'),
+			'Should exclude resolver, internal and offline results from the HTTP summary');
+		assert.ok(formatted.includes('📊 Success Rate: 33.3% (1/3)'), 'Should leave excluded probes out of the success rate');
 	});
 });
 

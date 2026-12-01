@@ -4,7 +4,7 @@
  * Predefined measurement data for testing various scenarios.
  */
 
-import { MeasurementResponse as Measurement } from 'globalping';
+import { MeasurementResponse as Measurement, MeasurementResultItem } from 'globalping';
 
 // Helper to create a probe structure for measurement results (flattened, no version field)
 const createProbe = (partial: any): any => ({
@@ -505,4 +505,68 @@ export const inProgressMeasurement: Measurement = {
 			}
 		}
 	]
+};
+
+/**
+ * Failed results for each failureSource, a failed result without failureSource and an offline probe
+ */
+export const failedProbeResults: Record<'target' | 'resolver' | 'internal' | 'noSource' | 'offline', MeasurementResultItem> = {
+	target: {
+		probe: createProbe({ country: 'US', city: 'Dallas', asn: 7922, network: 'Comcast' }),
+		result: {
+			status: 'failed' as const,
+			rawOutput: 'Request timed out',
+			failureSource: 'target' as const
+		}
+	},
+	resolver: {
+		probe: createProbe({ country: 'BR', city: 'Sao Paulo', asn: 26599, network: 'Vivo' }),
+		result: {
+			status: 'failed' as const,
+			rawOutput: 'Resolver returned SERVFAIL',
+			failureSource: 'resolver' as const
+		}
+	},
+	internal: {
+		probe: createProbe({ country: 'IN', city: 'Mumbai', asn: 9498, network: 'Airtel' }),
+		result: {
+			status: 'failed' as const,
+			rawOutput: 'Internal probe error',
+			failureSource: 'internal' as const
+		}
+	},
+	noSource: {
+		probe: createProbe({ country: 'ZA', city: 'Johannesburg', asn: 3741, network: 'IS' }),
+		result: {
+			status: 'failed' as const,
+			rawOutput: 'Probe failed'
+		}
+	},
+	offline: {
+		probe: createProbe({ country: 'CA', city: 'Toronto', asn: 812, network: 'Rogers' }),
+		result: {
+			status: 'offline' as const,
+			rawOutput: ''
+		}
+	}
+};
+
+/**
+ * Ping measurement mixing finished results with every kind of failure
+ */
+export const failureSourcePingMeasurement: Measurement = {
+	...successfulPingMeasurement,
+	id: 'ping-failure-source-001',
+	probesCount: 8,
+	results: [...successfulPingMeasurement.results, ...Object.values(failedProbeResults)]
+};
+
+/**
+ * Ping measurement where no result counts against the target
+ */
+export const allExcludedPingMeasurement: Measurement = {
+	...successfulPingMeasurement,
+	id: 'ping-all-excluded-001',
+	probesCount: 3,
+	results: [failedProbeResults.internal, failedProbeResults.resolver, failedProbeResults.offline]
 };

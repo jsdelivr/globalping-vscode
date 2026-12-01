@@ -7,6 +7,7 @@
 
 import * as assert from 'assert';
 import { RawTracerouteFormatter } from '../../../src/formatters/rawTracerouteFormatter';
+import { successfulTracerouteMeasurement, failedProbeResults } from '../fixtures/measurements';
 
 suite('RawTracerouteFormatter', () => {
 	let formatter: RawTracerouteFormatter;
@@ -75,5 +76,18 @@ suite('RawTracerouteFormatter', () => {
 		const formatted = formatter.format(measurement);
 
 		assert.ok(formatted.includes('(AS24940)'), 'Should include ASN in location header');
+	});
+
+	test('Should label failed and offline probe headers by failure source', () => {
+		const formatted = formatter.format({
+			...successfulTracerouteMeasurement,
+			type: 'mtr',
+			results: [...successfulTracerouteMeasurement.results, failedProbeResults.internal, failedProbeResults.noSource, failedProbeResults.offline]
+		});
+
+		assert.ok(!formatted.split('\n')[0].includes(' — '), 'Should leave finished probe headers unlabelled');
+		assert.ok(formatted.includes(' — Internal error\nInternal probe error'), 'Should label internal failures');
+		assert.ok(formatted.includes(' — Error\nProbe failed'), 'Should label failures without a source as Error');
+		assert.ok(formatted.includes(' — Probe offline\n'), 'Should label offline probes');
 	});
 });

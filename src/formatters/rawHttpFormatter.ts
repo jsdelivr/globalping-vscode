@@ -6,7 +6,7 @@
 
 import { MeasurementResponse as Measurement } from 'globalping';
 import { IFormatter } from './formatterFactory';
-import { formatRawLocation } from './formatterUtils';
+import { formatRawResultHeader } from './formatterUtils';
 
 export class RawHttpFormatter implements IFormatter {
 	public format(measurement: Measurement): string {
@@ -20,8 +20,7 @@ export class RawHttpFormatter implements IFormatter {
 			}
 
 			// Location header (matches Globalping CLI format)
-			const locationHeader = formatRawLocation(result.probe);
-			lines.push(locationHeader);
+			lines.push(formatRawResultHeader(result));
 
 			// Raw CLI output from API
 			if (result.result.rawOutput) {
