@@ -6,6 +6,7 @@
  */
 
 import * as assert from 'assert';
+import * as vscode from 'vscode';
 import { TelemetryService, LogLevel } from '../../../src/services/telemetry';
 
 suite('TelemetryService', () => {
@@ -13,10 +14,6 @@ suite('TelemetryService', () => {
 
 	setup(() => {
 		telemetry = new TelemetryService();
-	});
-
-	teardown(() => {
-		telemetry.dispose();
 	});
 
 	test('Should create telemetry service', () => {
@@ -41,9 +38,13 @@ suite('TelemetryService', () => {
 		assert.ok(true, 'Structured data logging works');
 	});
 
-	test('Should dispose cleanly', () => {
+	// Every TelemetryService writes to the same VS Code 'Globalping' log channel, so disposing a real one would close it for all later tests
+	test('Should dispose its output channel', () => {
 		const service = new TelemetryService();
+		let disposed = false;
+		service['outputChannel'] = { dispose: () => { disposed = true; } } as unknown as vscode.LogOutputChannel;
+
 		service.dispose();
-		assert.ok(true, 'Disposal works');
+		assert.ok(disposed, 'Disposal should dispose the output channel');
 	});
 });

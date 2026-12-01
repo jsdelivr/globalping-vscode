@@ -19,7 +19,6 @@ suite('TestRunnerViewProvider Tests', () => {
 	let storage: StorageService;
 	let mockContext: vscode.ExtensionContext;
 	let cleanupMock: (() => void) | null = null;
-	const telemetryInstances: TelemetryService[] = [];
 	const storageInstances: StorageService[] = [];
 
 	setup(() => {
@@ -29,7 +28,6 @@ suite('TestRunnerViewProvider Tests', () => {
 		// Create lightweight mocks
 		mockContext = createMockExtensionContext();
 		const telemetry = new TelemetryService();
-		telemetryInstances.push(telemetry);
 		config = new ConfigService(mockContext);
 		storage = new StorageService(mockContext);
 		storageInstances.push(storage);
@@ -66,10 +64,6 @@ suite('TestRunnerViewProvider Tests', () => {
 			cleanupMock = null;
 		}
 		
-		// Cleanup service instances
-		while (telemetryInstances.length) {
-			telemetryInstances.pop()?.dispose();
-		}
 		storageInstances.length = 0;
 	});
 

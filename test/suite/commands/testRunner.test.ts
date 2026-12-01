@@ -20,7 +20,6 @@ import { successfulPingMeasurement, successfulDnsMeasurement, failedProbeResults
 type RunnerContext = {
 	runner: TestRunner;
 	storage: StorageService;
-	telemetry: TelemetryService;
 	outputChannel: { displayResults: (measurement: Measurement, raw: boolean) => void; show: () => void };
 };
 
@@ -85,7 +84,7 @@ function createRunner(options?: {
 	} as unknown as GlobalpingClient;
 
 	const runner = new TestRunner(clientStub, storage, telemetry, config, outputChannel);
-	return { runner, storage, telemetry, outputChannel };
+	return { runner, storage, outputChannel };
 }
 
 let originalWithProgress: typeof vscode.window.withProgress;
@@ -114,7 +113,7 @@ suiteTeardown(() => {
 
 suite('TestRunner', () => {
 	test('executes test and stores history entry', async () => {
-		const { runner, storage, telemetry } = createRunner();
+		const { runner, storage } = createRunner();
 		const measurement = await runner.execute({
 			type: 'ping',
 			target: 'example.com',
@@ -124,7 +123,6 @@ suite('TestRunner', () => {
 		});
 
 		const history = await storage.getHistory();
-		telemetry.dispose();
 
 		assert.strictEqual(measurement.status, 'finished');
 		assert.strictEqual(history.length, 1);
@@ -140,7 +138,7 @@ suite('TestRunner', () => {
 			]
 		} as unknown as Measurement;
 
-		const { runner, storage, telemetry } = createRunner({ measurement });
+		const { runner, storage } = createRunner({ measurement });
 		await runner.execute({
 			type: 'ping',
 			target: 'example.com',
@@ -150,13 +148,12 @@ suite('TestRunner', () => {
 		});
 
 		const history = await storage.getHistory();
-		telemetry.dispose();
 
 		assert.strictEqual(history[0].status, 'partial');
 	});
 
 	test('handles rate limit check failures gracefully', async () => {
-		const { runner, telemetry } = createRunner({ rateLimits: null });
+		const { runner } = createRunner({ rateLimits: null });
 
 		await assert.doesNotReject(runner.execute({
 			type: 'ping',
@@ -165,8 +162,6 @@ suite('TestRunner', () => {
 			limit: 1,
 			inProgressUpdates: false
 		}));
-
-		telemetry.dispose();
 	});
 
 	test('executeAndShowResults displays measurement output', async () => {
@@ -184,13 +179,12 @@ suite('TestRunner', () => {
 			inProgressUpdates: false
 		});
 
-		ctx.telemetry.dispose();
 		assert.ok(displayed, 'Output channel should receive measurement');
 	});
 
 	test('inProgressUpdates passes onProgress callback to client', async () => {
 		let onProgressSupplied = false;
-		const { runner, telemetry } = createRunner({
+		const { runner } = createRunner({
 			onPoll: (options) => {
 				onProgressSupplied = typeof options?.onProgress === 'function';
 			}
@@ -204,13 +198,12 @@ suite('TestRunner', () => {
 			inProgressUpdates: true
 		});
 
-		telemetry.dispose();
 		assert.ok(onProgressSupplied, 'Poll options should include onProgress callback');
 	});
 
 	suite('history status by failure source', () => {
 		async function runAndGetHistoryStatus(measurement: Measurement) {
-			const { runner, storage, telemetry } = createRunner({ measurement });
+			const { runner, storage } = createRunner({ measurement });
 			await runner.execute({
 				type: measurement.type,
 				target: measurement.target,
@@ -220,7 +213,6 @@ suite('TestRunner', () => {
 			});
 
 			const history = await storage.getHistory();
-			telemetry.dispose();
 
 			return history[0].status;
 		}

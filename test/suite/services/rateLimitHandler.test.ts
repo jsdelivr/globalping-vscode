@@ -18,10 +18,6 @@ suite('RateLimitHandler', () => {
 		handler = new RateLimitHandler(telemetry);
 	});
 
-	teardown(() => {
-		telemetry.dispose();
-	});
-
 	test('Should create rate limit handler', () => {
 		assert.ok(handler, 'Handler should be created');
 	});
